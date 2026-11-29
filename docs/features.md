@@ -29,7 +29,7 @@ Status: ✅ live · 🟡 needs a key/setup · ◐ partial · ⬜ not built
 | Remote MCP server | ✅ | `/api/mcp` |
 | PWA install + offline shell | ✅ | manifest + SW |
 | Web push | ⬜ | — |
-| Follow-up question thread | ◐ | generated, not rendered |
+| Conversation agent (LangGraph) | ✅ | Telegram bot |
 | Automated tests | ⬜ | — |
 
 ---

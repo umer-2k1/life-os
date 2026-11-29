@@ -3,7 +3,7 @@
 ## The loop (what actually changes behavior)
 
 1. **Midnight / early morning** — the bot asks about **yesterday**: *"Report for Wednesday, November 25 — what did you do that day toward the money / the dreams? Voice or text."*
-2. You send **one voice note** (or text). That is the only required effort.
+2. You send **one voice note** (or text), in one message or several. The bot collects them and scores once — say **done** to score immediately, or it scores after 15s of silence.
 3. The AI splits it into activities, marks each 🟢 / 🟡 / 🔴, prices waste in **days added**, and gives a score.
 4. You get a ≤5-bullet recap + one **Next** action.
 5. If you ignore it, it re-asks every 6 hours until you answer on **any** channel.
@@ -14,7 +14,7 @@
 - **Website → Activity → Log this day** — text box.
 - **MCP / Claude** — “Log my day: …” (tools `get_pending_checkin`, `answer_checkin`).
 
-The first answer closes the check-in everywhere.
+The first answer closes the check-in everywhere. You can also talk to it: *"what was my Saturday update?"*, *"score?"*, *"this was for Saturday, not Sunday"*. Questions and corrections never re-score.
 
 ## The website
 

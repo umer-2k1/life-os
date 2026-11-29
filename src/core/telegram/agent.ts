@@ -223,6 +223,7 @@ Rules — follow exactly:
 7. Be concise: max 5 short lines. Dates, never day counters. No fluff, no motivational paragraphs.
 8. If ambiguous, ask one short question instead of writing.
 9. Meta messages about the bot or process ("Sunday update yet to come", "this is not an update", frustration, "I was talking about Saturday") are never activities. No writes.
+10. If the user explicitly says "today", pass today's date (${today}) to append_update even if the open check-in is yesterday.
 Use ISO dates (YYYY-MM-DD) in tool arguments.`;
 
   const history = thread.messages.map((m: ThreadMessage) =>
