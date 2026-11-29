@@ -26,6 +26,14 @@ async function call<T>(method: string, payload?: Record<string, unknown>): Promi
   return data.result as T;
 }
 
+export async function sendTyping(chatId: string | number): Promise<void> {
+  try {
+    await call("sendChatAction", { chat_id: chatId, action: "typing" });
+  } catch {
+    // cosmetic only
+  }
+}
+
 export async function sendMessage(
   chatId: string | number,
   text: string,

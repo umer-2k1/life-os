@@ -6,7 +6,7 @@ import { AIMessage, HumanMessage, SystemMessage, type BaseMessage } from "@langc
 import { z } from "zod";
 import type { DailyLog } from "@/db/entities";
 import { env } from "@/lib/env";
-import { addDaysISO, formatLongDate, todayISO } from "@/lib/dates";
+import { addDaysISO, formatDayLabel, formatLongDate, todayISO } from "@/lib/dates";
 import { formatMoney } from "@/lib/utils";
 import { getFreeModels } from "../ai/client";
 import { currentCheckinDate } from "../checkin";
@@ -221,6 +221,7 @@ Rules — follow exactly:
 5. Question ("what was my Saturday?", "score?", "dreams?", "how did I do?"): use the read tools and answer. Never write.
 6. Chit-chat: reply like a human, no tools.
 7. Be concise: max 5 short lines. Dates, never day counters. No fluff, no motivational paragraphs.
+7b. Format scores exactly as "Sat Nov 28 — 73/100". Never mix points into a score line. Points are a separate number.
 8. If ambiguous, ask one short question instead of writing.
 9. Meta messages about the bot or process ("Sunday update yet to come", "this is not an update", frustration, "I was talking about Saturday") are never activities. No writes.
 10. If the user explicitly says "today", pass today's date (${today}) to append_update even if the open check-in is yesterday.
@@ -339,7 +340,12 @@ async function runTool(
       const days = Math.min(14, Math.max(1, Number(args.days) || 7));
       const scores = await scoreRange(addDaysISO(today, -days), today);
       const s = await getStreak();
-      return { days, scores, streak: s.current, points: await getTotalPoints() };
+      return {
+        days,
+        scores: scores.map((row) => `${formatDayLabel(row.day)} — ${row.score}/100`),
+        streak: s.current,
+        points: await getTotalPoints(),
+      };
     }
     case "get_dreams": {
       const list = await listDreams({ status: "active" });

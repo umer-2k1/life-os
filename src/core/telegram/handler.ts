@@ -7,7 +7,7 @@ import { getStreak } from "../scores";
 import { appendDraft, finalizeDraft, getDay, isNonUpdate, pendingCheckin } from "../logs";
 import { currentCheckinDate } from "../checkin";
 import { listDreams } from "../dreams";
-import { downloadFile, sendMessage, transcribeAudio } from "./api";
+import { downloadFile, sendMessage, sendTyping, transcribeAudio } from "./api";
 import { runTelegramAgent } from "./agent";
 import { setThreadTarget } from "./thread";
 
@@ -72,6 +72,7 @@ function scheduleFinalize(chatId: string, date: string, snapshot: string): void 
         const day = await getDay(date);
         if (day.log.answered) return;
         if ((day.log.raw_input ?? "") !== snapshot) return; // newer chunk arrived
+        await sendTyping(chatId);
         const result = await finalizeDraft(date);
         if (!result) return;
         const streak = await getStreak();
@@ -129,6 +130,7 @@ export async function handleUpdate(update: Update): Promise<void> {
       return;
     }
 
+    await sendTyping(chatId);
     const result = await runTelegramAgent(chatId, raw);
 
     if (result.finalized) {
