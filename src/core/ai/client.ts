@@ -1,8 +1,35 @@
 import type { z } from "zod";
 import { AppError } from "../errors";
-import { getAiSettings, providerKeys, PROVIDERS, type Provider } from "../settings";
+import {
+  getAiSettings,
+  normalizeProviderOrder,
+  providerKeys,
+  PROVIDERS,
+  type Provider,
+} from "../settings";
 
-export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
+export type ToolCall = {
+  id: string;
+  type: "function";
+  function: { name: string; arguments: string };
+};
+
+export type ToolDef = {
+  type: "function";
+  function: {
+    name: string;
+    description: string;
+    parameters: Record<string, unknown>;
+  };
+};
+
+export type ChatMessage = {
+  role: "system" | "user" | "assistant" | "tool";
+  content: string | null;
+  tool_calls?: ToolCall[];
+  tool_call_id?: string;
+  name?: string;
+};
 
 type ProviderConfig = {
   url: string;
@@ -92,8 +119,8 @@ async function callProvider(
   key: string,
   model: string | null,
   messages: ChatMessage[],
-  temperature: number,
-): Promise<string> {
+  opts: { temperature?: number; tools?: ToolDef[]; json?: boolean; maxTokens?: number } = {},
+): Promise<{ content: string; toolCalls: ToolCall[] }> {
   const cfg = CONFIG[provider];
   const chosenModel =
     provider === "openrouter"
@@ -107,10 +134,11 @@ async function callProvider(
     signal: AbortSignal.timeout(45_000),
     body: JSON.stringify({
       model: chosenModel,
-      temperature,
+      temperature: opts.temperature ?? 0.3,
       messages,
-      response_format: { type: "json_object" },
-      max_tokens: 1200,
+      max_tokens: opts.maxTokens ?? 1200,
+      ...(opts.json ? { response_format: { type: "json_object" } } : {}),
+      ...(opts.tools?.length ? { tools: opts.tools, tool_choice: "auto" } : {}),
     }),
   });
 
@@ -122,11 +150,17 @@ async function callProvider(
     );
   }
   const data = (await res.json()) as {
-    choices?: Array<{ message?: { content?: string } }>;
+    choices?: Array<{
+      message?: { content?: string | null; tool_calls?: ToolCall[] };
+    }>;
   };
-  const content = data.choices?.[0]?.message?.content ?? "";
-  if (!content) throw new AppError("AI_UNAVAILABLE", `${provider} returned no text.`);
-  return content;
+  const msg = data.choices?.[0]?.message;
+  const content = msg?.content ?? "";
+  const toolCalls = msg?.tool_calls ?? [];
+  if (!content && toolCalls.length === 0) {
+    throw new AppError("AI_UNAVAILABLE", `${provider} returned no text.`);
+  }
+  return { content, toolCalls };
 }
 
 export type JsonRequest<T> = {
@@ -147,8 +181,8 @@ export async function chatJson<T>({ messages, schema, temperature = 0.3, label }
 }> {
   const settings = await getAiSettings();
   const keys = await providerKeys();
-  const order = ((settings?.provider_order ?? ["openrouter", "groq", "grok", "deepseek"]) as Provider[]).filter(
-    (p) => PROVIDERS.includes(p),
+  const order = normalizeProviderOrder(settings?.provider_order).filter((p) =>
+    PROVIDERS.includes(p),
   );
   const available = order.filter((p) => keys[p]);
   if (!available.length) {
@@ -161,14 +195,14 @@ export async function chatJson<T>({ messages, schema, temperature = 0.3, label }
     const selected = settings?.selected_model ?? null;
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        const content = await callProvider(
+        const { content } = await callProvider(
           provider,
           key,
           selected,
           attempt === 0
             ? messages
             : [...messages, { role: "user", content: "Return valid JSON only. No prose, no markdown." }],
-          temperature,
+          { temperature, json: true },
         );
         const parsed = extractJson(content);
         const result = schema.safeParse(parsed);
@@ -220,4 +254,49 @@ export async function getFreeModels(): Promise<FreeModel[]> {
     .map((m) => ({ id: m.id, name: m.name ?? m.id, context: m.context_length ?? null }));
   modelListCache = { at: Date.now(), models };
   return models;
+}
+
+
+/** One assistant turn that may include native tool calls. */
+export async function chatWithTools(input: {
+  messages: ChatMessage[];
+  tools: ToolDef[];
+  temperature?: number;
+}): Promise<{ message: ChatMessage; provider: Provider }> {
+  const settings = await getAiSettings();
+  const keys = await providerKeys();
+  const order = normalizeProviderOrder(settings?.provider_order).filter((p) =>
+    PROVIDERS.includes(p),
+  );
+  const available = order.filter((p) => keys[p]);
+  if (!available.length) throw new AppError("AI_UNAVAILABLE", "No AI key configured.");
+
+  let lastError = "AI unavailable";
+  for (const provider of available) {
+    try {
+      const { content, toolCalls } = await callProvider(
+        provider,
+        keys[provider]!,
+        settings?.selected_model ?? null,
+        input.messages,
+        {
+          tools: input.tools,
+          temperature: input.temperature ?? 0.3,
+          maxTokens: 900,
+        },
+      );
+      return {
+        message: {
+          role: "assistant",
+          content: content || null,
+          tool_calls: toolCalls.length ? toolCalls : undefined,
+        },
+        provider,
+      };
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : String(err);
+    }
+  }
+  console.error("[ai:tools] failed:", lastError);
+  throw new AppError("AI_UNAVAILABLE", "AI providers failed.");
 }

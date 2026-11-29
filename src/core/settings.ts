@@ -8,6 +8,14 @@ import { ensureBootstrap } from "./bootstrap";
 export type Provider = "openrouter" | "groq" | "grok" | "deepseek";
 
 export const PROVIDERS: Provider[] = ["openrouter", "groq", "grok", "deepseek"];
+export const DEFAULT_PROVIDER_ORDER: Provider[] = ["groq", "openrouter", "grok", "deepseek"];
+
+export function normalizeProviderOrder(input: unknown): Provider[] {
+  const valid = Array.isArray(input)
+    ? input.filter((p): p is Provider => PROVIDERS.includes(p as Provider))
+    : [];
+  return valid.length ? valid : DEFAULT_PROVIDER_ORDER;
+}
 
 export const PROVIDER_INFO: Record<
   Provider,
@@ -33,12 +41,15 @@ export async function updateAiSettings(input: {
   const row = await getAiSettings();
   if (!row) throw new AppError("NOT_FOUND", "AI settings not found.");
   const ds = await getDataSource();
-  if (input.provider_order) row.provider_order = input.provider_order;
+  if (input.provider_order) row.provider_order = normalizeProviderOrder(input.provider_order);
   if (input.selected_model !== undefined) row.selected_model = input.selected_model;
   if (input.keys) {
     const next = { ...(row.keys ?? {}) };
     for (const [provider, value] of Object.entries(input.keys)) {
       if (!value) continue;
+      if (value.trim().length < 20) {
+        throw new AppError("BAD_REQUEST", `${provider} key looks too short.`);
+      }
       next[provider] = encrypt(value);
     }
     row.keys = next;
@@ -62,7 +73,9 @@ export async function maskedKeys(): Promise<Record<string, string | null>> {
     let value: string | null = null;
     if (encrypted) {
       try {
-        value = decrypt(encrypted);
+        const decrypted = decrypt(encrypted);
+        // Ignore junk saved by mistake; provider keys are long.
+        if (decrypted.trim().length >= 20) value = decrypted;
       } catch {
         value = null;
       }
@@ -87,7 +100,8 @@ export async function providerKeys(): Promise<Partial<Record<Provider, string>>>
     const encrypted = row?.keys?.[p];
     if (encrypted) {
       try {
-        key = decrypt(encrypted);
+        const decrypted = decrypt(encrypted);
+        if (decrypted.trim().length >= 20) key = decrypted;
       } catch {
         key = undefined;
       }

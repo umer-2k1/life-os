@@ -310,6 +310,73 @@ export async function logDay(input: {
   return { ...(await getDay(log.log_date)), engine };
 }
 
+/** Append a chat chunk to the day's draft. Does not score. */
+export async function appendDraft(input: {
+  date: string;
+  text: string;
+  input_kind: InputKind;
+}): Promise<{ log: DailyLog; first: boolean }> {
+  const ds = await getDataSource();
+  const log = await ensureDailyLog(input.date);
+  const first = !log.raw_input?.trim();
+  log.raw_input = first ? input.text : `${log.raw_input}\n${input.text}`;
+  log.input_kind = input.input_kind;
+  log.answered = false;
+  log.asked_at = log.asked_at ?? new Date();
+  log.last_ping_at = new Date();
+  await ds.getRepository(DailyLog).save(log);
+  return { log, first };
+}
+
+/** Score the accumulated draft once. */
+export async function finalizeDraft(date: string): Promise<LogDayResult | null> {
+  const log = await ensureDailyLog(date);
+  if (!log.raw_input?.trim()) return null;
+  return logDay({
+    text: log.raw_input,
+    date,
+    input_kind: log.input_kind ?? "telegram",
+    mode: "replace",
+  });
+}
+
+/** Most recent log that has raw text (answered or draft). */
+export async function latestRawLog(withinHours = 36): Promise<DailyLog | null> {
+  const ds = await getDataSource();
+  const cutoff = new Date(Date.now() - withinHours * 3_600_000);
+  return ds
+    .getRepository(DailyLog)
+    .createQueryBuilder("l")
+    .where("l.user_id = :uid", { uid: env().OWNER_USER_ID })
+    .andWhere("l.raw_input IS NOT NULL")
+    .andWhere("(l.last_ping_at >= :cutoff OR l.created_at >= :cutoff)", { cutoff })
+    .orderBy("l.log_date", "DESC")
+    .getOne();
+}
+
+/** Move a day's raw text to another date (used by “this was for Saturday”). */
+export async function moveDay(from: string, to: string): Promise<DailyLog | null> {
+  if (!from || !to || from === to) return null;
+  const ds = await getDataSource();
+  const repo = ds.getRepository(DailyLog);
+  const source = await repo.findOneBy({ user_id: env().OWNER_USER_ID, log_date: from });
+  if (!source?.raw_input?.trim()) return null;
+
+  const target = await ensureDailyLog(to);
+  target.raw_input = [target.raw_input, source.raw_input].filter(Boolean).join("\n");
+  target.input_kind = source.input_kind ?? "telegram";
+  target.answered = false;
+  target.last_ping_at = new Date();
+  target.asked_at = target.asked_at ?? source.asked_at ?? new Date();
+  await repo.save(target);
+
+  await ds.getRepository(Activity).delete({ daily_log_id: source.id });
+  await ds.getRepository(Reflection).delete({ daily_log_id: source.id });
+  await ds.getRepository(ScoreDaily).delete({ user_id: env().OWNER_USER_ID, day: from });
+  await repo.remove(source);
+  return target;
+}
+
 export async function saveReflection(input: {
   date?: string;
   accomplished?: string | null;

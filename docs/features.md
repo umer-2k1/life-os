@@ -103,6 +103,14 @@ Empty states: no log → dial shows `—`; no dreams → prompt to add the first
 
 ## 5. Daily check-in
 
+### Conversation agent (Telegram)
+- LangGraph `StateGraph` (agent ↔ tools), DB-backed memory, 16-message window.
+- Chunked updates: each message is appended; **no score per message**.
+- 15s silence debounce scores once; “done” scores immediately.
+- Questions read data and never write.
+- Corrections move the log to the named day.
+- Meta messages (“Sunday update yet to come”, frustration) never write.
+
 ### Channels
 | Channel | Ask | Answer |
 |---|---|---|

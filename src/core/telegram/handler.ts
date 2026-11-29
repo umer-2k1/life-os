@@ -1,12 +1,15 @@
+import { after } from "next/server";
 import { getDataSource } from "@/db/data-source";
 import { TelegramLink, type DailyLog } from "@/db/entities";
 import { env } from "@/lib/env";
 import { formatLongDate, todayISO } from "@/lib/dates";
 import { getStreak } from "../scores";
-import { logDay, pendingCheckin } from "../logs";
-import { currentCheckinDate, resolveCheckinDate } from "../checkin";
+import { appendDraft, finalizeDraft, getDay, isNonUpdate, pendingCheckin } from "../logs";
+import { currentCheckinDate } from "../checkin";
 import { listDreams } from "../dreams";
 import { downloadFile, sendMessage, transcribeAudio } from "./api";
+import { runTelegramAgent } from "./agent";
+import { setThreadTarget } from "./thread";
 
 type Update = {
   message?: {
@@ -18,14 +21,17 @@ type Update = {
   };
 };
 
-const HELP = `Life OS — commands
-/start · link this chat
-/today · today's status + question
-/dreams · list dreams
-/score · latest score
-/help · this list
+const HELP = `Life OS — talk to me
+Send what you did — one message or several. I collect it and score once, when you say "done" or after a pause.
+Ask anything: "what was my Saturday?" · "score?" · "dreams" · "savings"
 
-Or just send a voice note / text: what did you do today?`;
+Commands
+/today · open check-in
+/score · latest score
+/dreams · list dreams
+/help · this list`;
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function linkChat(chatId: string, username?: string): Promise<void> {
   const ds = await getDataSource();
@@ -54,6 +60,33 @@ export function recapText(log: DailyLog, streak: number): string {
   return lines.join("\n");
 }
 
+/**
+ * Score the draft once the user stops typing. Runs after the webhook response,
+ * so the bot never sends a score for each chunk.
+ */
+function scheduleFinalize(chatId: string, date: string, snapshot: string): void {
+  try {
+    after(async () => {
+      await sleep(15_000);
+      try {
+        const day = await getDay(date);
+        if (day.log.answered) return;
+        if ((day.log.raw_input ?? "") !== snapshot) return; // newer chunk arrived
+        const result = await finalizeDraft(date);
+        if (!result) return;
+        const streak = await getStreak();
+        await sendMessage(chatId, recapText(result.log, streak.current));
+        await setThreadTarget(chatId, null);
+      } catch (err) {
+        console.error("[telegram] debounce score failed:", err);
+        await sendMessage(chatId, "Saved. Scoring failed — say done to retry.");
+      }
+    });
+  } catch (err) {
+    console.warn("[telegram] debounce unavailable:", err);
+  }
+}
+
 export async function handleUpdate(update: Update): Promise<void> {
   const message = update.message;
   if (!message) return;
@@ -65,7 +98,7 @@ export async function handleUpdate(update: Update): Promise<void> {
       await linkChat(chatId, username);
       await sendMessage(
         chatId,
-        "Linked. This chat is now your Life OS.\n\nReply with what you did that day — voice or text. I'll score it and price the waste.\n\n" +
+        "Linked. This chat is now your Life OS.\n\nTalk normally. Send your update in one or many messages; say done when finished.\n\n" +
           HELP,
       );
       return;
@@ -80,47 +113,89 @@ export async function handleUpdate(update: Update): Promise<void> {
     return;
   }
 
+  let raw = text ?? "";
+  const isVoice = Boolean(message.voice || message.audio);
+  const kind: "voice" | "telegram" = isVoice ? "voice" : "telegram";
+
   try {
-    let raw = text ?? "";
-    let kind: "voice" | "telegram" = "telegram";
-    if (message.voice || message.audio) {
+    if (isVoice) {
+      await sendMessage(chatId, "Transcribing…");
       const fileId = message.voice?.file_id ?? message.audio!.file_id;
       const { buffer, filename } = await downloadFile(fileId);
       raw = await transcribeAudio(buffer, filename);
-      kind = "voice";
     }
     if (!raw) {
-      await sendMessage(chatId, "Nothing to log. Send voice or text.");
+      await sendMessage(chatId, "Nothing to save. Send voice or text.");
       return;
     }
 
-    await sendMessage(chatId, "Scoring it…");
-    // Reply to the open check-in (yesterday in the morning), not blindly today.
-    const date = await resolveCheckinDate();
-    const result = await logDay({ text: raw, date, input_kind: kind, mode: "append" });
-    if (result.skipped) {
-      await sendMessage(chatId, result.message ?? "That isn't an update. Try again.");
+    const result = await runTelegramAgent(chatId, raw);
+
+    if (result.finalized) {
+      const streak = await getStreak();
+      await sendMessage(chatId, recapText(result.finalized.log, streak.current));
       return;
     }
-    const streak = await getStreak();
-    await sendMessage(chatId, recapText(result.log, streak.current));
+
+    if (result.reply) {
+      await sendMessage(chatId, result.reply);
+    }
+
+    if (result.appended) {
+      scheduleFinalize(chatId, result.appended.date, result.appended.snapshot);
+    }
   } catch (err) {
     console.error("[telegram]", err);
-    const voiceFailed =
-      message.voice || message.audio || (err instanceof Error && /transcription/i.test(err.message));
-    await sendMessage(
-      chatId,
-      voiceFailed
-        ? "I couldn't transcribe that voice note. Send the same update as text — voice is being fixed."
-        : "Couldn't process that. Try again in a minute.",
-    );
+    if (isVoice && !raw) {
+      await sendMessage(
+        chatId,
+        "I couldn't transcribe that voice note. Send the same update as text.",
+      );
+      return;
+    }
+    await fallback(chatId, raw, kind);
   }
+}
+
+/** If the agent is unavailable, never score every message: save to the draft. */
+async function fallback(
+  chatId: string,
+  raw: string,
+  kind: "voice" | "telegram",
+): Promise<void> {
+  if (!raw) {
+    await sendMessage(chatId, "AI is unavailable right now. Try again in a minute.");
+    return;
+  }
+  if (isNonUpdate(raw)) {
+    await sendMessage(chatId, "AI is unavailable right now. Try again in a minute.");
+    return;
+  }
+  if (/\b(done|score it|that'?s it|finished)\b/i.test(raw)) {
+    const date = await currentCheckinDate();
+    const result = await finalizeDraft(date);
+    if (result) {
+      const streak = await getStreak();
+      await sendMessage(chatId, recapText(result.log, streak.current));
+    } else {
+      await sendMessage(chatId, "Nothing saved for that day yet.");
+    }
+    return;
+  }
+  if (/^(what|how|show|tell|list|score|status|when|where|who|why|did i|do i|can you)\b/i.test(raw)) {
+    await sendMessage(chatId, "AI is unavailable right now. I can still save updates — send them and say done.");
+    return;
+  }
+  const date = await currentCheckinDate();
+  const { log } = await appendDraft({ date, text: raw, input_kind: kind });
+  await sendMessage(chatId, `Saved to ${formatLongDate(date)}. Say done to score.`);
+  scheduleFinalize(chatId, date, log.raw_input ?? "");
 }
 
 async function handleCommand(chatId: string, text: string): Promise<void> {
   const command = text.split(/\s+/)[0].toLowerCase();
   if (command === "/start") {
-    await sendMessage(chatId, "Already linked. Send voice or text to log today.");
+    await sendMessage(chatId, "Already linked. Talk normally — send an update or ask a question.");
     return;
   }
   if (command === "/help") {
@@ -138,11 +213,13 @@ async function handleCommand(chatId: string, text: string): Promise<void> {
     return;
   }
   if (command === "/score") {
-    const pending = await pendingCheckin(await currentCheckinDate());
-    await sendMessage(
-      chatId,
-      `${formatLongDate(pending.date)}: ${pending.open ? "not logged yet" : "logged"} · streak ${pending.streak}.`,
-    );
+    const date = await currentCheckinDate();
+    const day = await getDay(date);
+    if (!day.log.answered) {
+      await sendMessage(chatId, `No score yet for ${formatLongDate(date)}.`);
+    } else {
+      await sendMessage(chatId, recapText(day.log, (await getStreak()).current));
+    }
     return;
   }
   if (command === "/dreams") {

@@ -33,6 +33,7 @@ The rule: **business logic lives once in `core/`**. The website, bot, MCP server
 | ORM | TypeORM 0.3 + migrations | typed entities, generated schema, no hand-written SQL |
 | Auth | 6-digit PIN + JWT cookie (`jose`) | no email/Supabase Auth setup, single user |
 | AI | Groq → OpenRouter → xAI → DeepSeek | free-first, JSON mode, automatic fallback |
+| Agent orchestration | **LangGraph JS** (`StateGraph`) | agent ↔ tool loop with conversation memory |
 | Voice | Groq `whisper-large-v3` | cheap, fast, good enough for one person |
 | Images | Cloudinary | uploads + transforms, no server disk |
 | Reports | `pdf-lib` + Resend | PDF generated on demand, emailed |
@@ -144,39 +145,57 @@ same pipeline as text (5.3)
 
 If transcription fails, the bot replies “send it as text” instead of silently dropping it.
 
-### 5.3 Text / web / MCP path
+### 5.3 Telegram is an agent, not a parser
+
+Every Telegram message runs through a LangGraph `StateGraph`:
 
 ```
-raw text
-  │
-  ├─ 1. Reject non-updates ("hello", "test", "first message")
-  │      → reply asks for a real update, nothing is scored
-  │
-  ├─ 2. AI parse (if a key exists)
-  │      Groq/OpenRouter JSON mode → zod-validated array of activities
-  │      fields: text, dream_title, relevance, score_delta, time_cost_days, suggestion
-  │
-  ├─ 3. Keyword consensus
-  │      rule engine + model must agree on relevance:
-  │      any "waste" wins → waste; any "on_track" → on_track; else neutral
-  │      waste days = hours × 0.7 (from the stated duration)
-  │
-  ├─ 4. Dream resolution (title match + keyword hints)
-  │      "applied to 5 remote jobs" → Remote Job
-  │
-  ├─ 5. Persist
-  │      Telegram/MCP append to today's activities; web "re-log" replaces
-  │
-  ├─ 6. Score (see §6)
-  │
-  ├─ 7. Upsert scores_daily, touch linked dreams
-  │
-  └─ 8. Reply: score, ≤5 bullets, one next action
+user message
+   │
+   ├─ save to telegram_threads (conversation memory + target date)
+   ├─ build context: open check-in, draft, dreams, streak, recent scores
+   │
+   ▼
+StateGraph:  agent ──► tools ──► agent   (max 6 steps)
+   │             ▲
+   │             └── get_day, get_recent, get_dreams, get_savings,
+   │                 get_open_checkin, append_update, finalize_day,
+   │                 move_day, set_target_date
+   ▼
+reply (never a score unless the draft was finalized)
 ```
 
-The first answer on any channel sets `answered=true` for **that date**; every other channel then goes quiet until the next day. A morning ask reviews yesterday, so the dashboard shows yesterday’s recap while today’s dial stays empty until today is logged.
+What the agent decides:
 
----
+| User says | Action |
+|---|---|
+| “Applied to 5 jobs, 2h YouTube” | `append_update` — no score |
+| “Also 2h learning AI” | `append_update` — same draft |
+| “done” / “score it” | `finalize_day` — runs the full pipeline once |
+| “what was my Saturday?” | `get_day` — reads, never writes |
+| “score?” / “dreams?” | read tools — never writes |
+| “this was for Saturday, not Sunday” | `move_day` / `set_target_date` |
+| “Sunday update yet to come” | no tool, short human reply |
+| “hello” / chit-chat | no tool, short human reply |
+
+If the user stops typing, a **15s debounce** (Vercel `after`) finalizes the
+accumulated draft once. Saying “done” finalizes immediately. A second message
+never produces a second score; it appends to the same draft.
+
+The draft lives in `daily_logs.raw_input` with `answered=false`. Finalizing calls
+`logDay(..., mode="replace")` — parse → activities → score → recap — exactly once.
+
+Conversation memory is `telegram_threads` (chat_id, last 16 messages, target date),
+created lazily with `CREATE TABLE IF NOT EXISTS`.
+
+If every AI provider fails, the handler falls back to saving the message to the
+draft (never scoring every message) and answers read-only questions from
+deterministic handlers.
+
+### 5.4 Web / MCP path
+
+Web and MCP are explicit: a form/tool call means “score this now”. They use the
+same `logDay` pipeline but bypass the chat agent and debounce.
 
 ## 6. Scoring math
 
