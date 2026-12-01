@@ -9,7 +9,7 @@ import {
 } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { rateLimit, resetRateLimit } from "@/lib/rate-limit";
-import { verifyPin } from "@/core/security";
+import { hasPin, setInitialPin, verifyPin } from "@/core/security";
 
 export type LoginState = { error?: string };
 
@@ -32,6 +32,9 @@ export async function loginAction(
     return { error: `Too many attempts. Try again in ${Math.ceil(limit.retryAfter / 60)} min.` };
   }
   if (!/^\d{6}$/.test(pin)) return { error: "Enter your 6-digit PIN." };
+  if (!(await hasPin())) {
+    return { error: "No PIN set. Refresh the page to create one." };
+  }
 
   const ok = await verifyPin(pin);
   if (!ok) {
@@ -40,6 +43,36 @@ export async function loginAction(
   }
 
   resetRateLimit(`login:${key}`);
+  const token = await createSessionToken(env().OWNER_USER_ID);
+  const store = await cookies();
+  store.set(SESSION_COOKIE, token, sessionCookieOptions());
+  redirect(next.startsWith("/") ? next : "/");
+}
+
+export async function setupPinAction(
+  _prev: LoginState,
+  formData: FormData,
+): Promise<LoginState> {
+  const pin = String(formData.get("pin") ?? "").replace(/\D/g, "");
+  const confirm = String(formData.get("confirm") ?? "").replace(/\D/g, "");
+  const next = String(formData.get("next") ?? "/");
+  const key = await clientKey();
+
+  const limit = rateLimit(`setup:${key}`, 5, 10 * 60_000);
+  if (!limit.ok) {
+    return { error: `Too many attempts. Try again in ${Math.ceil(limit.retryAfter / 60)} min.` };
+  }
+  if (!/^\d{6}$/.test(pin)) return { error: "PIN must be exactly 6 digits." };
+  if (pin !== confirm) return { error: "PINs do not match." };
+  if (await hasPin()) return { error: "A PIN is already set. Refresh and sign in." };
+
+  try {
+    await setInitialPin(pin);
+  } catch {
+    return { error: "Could not set the PIN. Refresh and try again." };
+  }
+
+  resetRateLimit(`setup:${key}`);
   const token = await createSessionToken(env().OWNER_USER_ID);
   const store = await cookies();
   store.set(SESSION_COOKIE, token, sessionCookieOptions());

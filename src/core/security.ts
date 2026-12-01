@@ -5,30 +5,35 @@ import { hashPin, isSixDigitPin, verifyPinHash } from "@/lib/pin";
 import { AppError } from "./errors";
 import { ensureBootstrap } from "./bootstrap";
 
-export const DEFAULT_PIN = "252525";
-
 async function profile(): Promise<Profile | null> {
   const ds = await getDataSource();
   return ds.getRepository(Profile).findOneBy({ id: env().OWNER_USER_ID });
 }
 
-/**
- * First run (or legacy profile) gets the default PIN. It is changeable from
- * Settings after signing in.
- */
-export async function ensurePin(): Promise<void> {
+export async function hasPin(): Promise<boolean> {
   await ensureBootstrap();
-  const ds = await getDataSource();
   const row = await profile();
-  if (!row) return;
-  if (!row.pin_hash) {
-    await ds.getRepository(Profile).update({ id: row.id }, { pin_hash: hashPin(DEFAULT_PIN) });
+  return Boolean(row?.pin_hash);
+}
+
+/** First launch: the owner chooses the only PIN. There is no default. */
+export async function setInitialPin(pin: string): Promise<void> {
+  if (!isSixDigitPin(pin)) {
+    throw new AppError("BAD_REQUEST", "PIN must be exactly 6 digits.");
   }
+  await ensureBootstrap();
+  const row = await profile();
+  if (!row) throw new AppError("NOT_FOUND", "Profile not found.");
+  if (row.pin_hash) {
+    throw new AppError("CONFLICT", "A PIN is already set.");
+  }
+  const ds = await getDataSource();
+  await ds.getRepository(Profile).update({ id: row.id }, { pin_hash: hashPin(pin) });
 }
 
 export async function verifyPin(pin: string): Promise<boolean> {
   if (!isSixDigitPin(pin)) return false;
-  await ensurePin();
+  await ensureBootstrap();
   const row = await profile();
   return verifyPinHash(pin, row?.pin_hash);
 }

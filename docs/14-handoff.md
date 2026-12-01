@@ -21,7 +21,7 @@
 
 - **Next.js 16** (App Router, TS strict), **Tailwind 4**, hand-built shadcn-style primitives.
 - **Postgres** via **TypeORM** (Supabase in production). No SQLite fallback.
-- **Auth:** single-user **6-digit PIN** (scrypt hash, signed httpOnly cookie). Default `252525`, changeable in Settings.
+- **Auth:** single-user **6-digit PIN** (scrypt hash, signed httpOnly cookie). No default; set on first launch.
 - **AI:** Groq (`openai/gpt-oss-120b`) → OpenRouter free models → optional Grok/DeepSeek. Deterministic heuristic fallback when no key.
 - **Voice:** Groq Whisper (`whisper-large-v3`).
 - **Images:** Cloudinary (Supabase Storage fallback).
@@ -38,7 +38,7 @@ pnpm db:seed          # 8 starter dreams (idempotent)
 pnpm dev              # http://localhost:3000
 ```
 
-Login: the PIN in `.env` is only the default (`252525`) until changed in Settings.
+Login: set your own 6-digit PIN on first launch. No default exists.
 
 ## Environment
 

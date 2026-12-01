@@ -37,7 +37,7 @@ Status: ✅ live · 🟡 needs a key/setup · ◐ partial · ⬜ not built
 ## 2. Authentication
 
 - Single user, **6-digit PIN**.
-- Default `252525` on first run; change in **Settings → Security**.
+- No default PIN. First launch asks you to create one; change it later in **Settings → Security**.
 - scrypt hash in Postgres, 30-day httpOnly session cookie.
 - 8 wrong attempts / 10 min → temporary lockout.
 - Every app page and user API is gated by `src/proxy.ts`.

@@ -32,7 +32,7 @@ pnpm db:seed
 pnpm dev
 ```
 
-Login with your 6-digit PIN (default `252525`, change it in Settings).
+Set your 6-digit PIN on first launch. There is no default.
 
 | Area | Decision |
 |------|----------|

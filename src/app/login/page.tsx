@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Lock } from "lucide-react";
 import { getSession } from "@/lib/auth";
+import { hasPin } from "@/core/security";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Enter" };
@@ -14,6 +15,7 @@ export default async function LoginPage({
   const session = await getSession();
   if (session) redirect("/");
   const params = await searchParams;
+  const needsSetup = !(await hasPin());
   const next =
     typeof params.next === "string" && params.next.startsWith("/")
       ? params.next
@@ -53,12 +55,12 @@ export default async function LoginPage({
             &ldquo;Make a shit ton of money. Nobody cares about it.&rdquo;
           </blockquote>
 
-          <LoginForm next={next} />
+          <LoginForm next={next} needsSetup={needsSetup} />
         </div>
 
         <div className="mt-5 flex items-center justify-center gap-2 text-[10.5px] text-faint">
           <Lock size={11} aria-hidden />
-          Single owner · PIN hashed · your own database
+          Single owner · PIN hashed · no default PIN
         </div>
       </div>
     </main>

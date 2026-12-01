@@ -41,8 +41,8 @@ No Supabase Auth setup needed — Life OS uses its own single-password gate.
 openssl rand -base64 48   # → AUTH_SECRET
 ```
 
-The login PIN is **not** an env var. First run seeds `252525`; change it in
-Settings → Security (scrypt-hashed in Postgres).
+The login PIN is **not** an env var. First launch asks you to create one
+(scrypt-hashed in Postgres). There is no default PIN.
 
 ## 3. OpenRouter (free AI models — 1 minute)
 

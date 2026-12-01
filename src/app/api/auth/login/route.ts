@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { errorBody } from "@/core/errors";
 import { createSessionToken, SESSION_COOKIE, sessionCookieOptions } from "@/lib/auth";
-import { verifyPin } from "@/core/security";
+import { hasPin, verifyPin } from "@/core/security";
 import { env } from "@/lib/env";
 import { rateLimit, resetRateLimit } from "@/lib/rate-limit";
 
@@ -19,6 +19,12 @@ export async function POST(req: Request) {
     if (!pin || !/^\d{6}$/.test(pin)) {
       return NextResponse.json(
         { error: { code: "BAD_REQUEST", message: "PIN must be 6 digits." } },
+        { status: 400 },
+      );
+    }
+    if (!(await hasPin())) {
+      return NextResponse.json(
+        { error: { code: "BAD_REQUEST", message: "No PIN set. Open /login to create one." } },
         { status: 400 },
       );
     }

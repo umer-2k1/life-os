@@ -73,7 +73,7 @@ Supabase → Database → Backups (daily on paid plans). For free tier, schedule
 
 ## Security checklist
 
-- [ ] PIN changed from `252525`.
+- [ ] PIN created on first launch (no default exists).
 - [ ] `.env` never committed (gitignored).
 - [ ] `AUTH_SECRET`, `CRON_SHARED_SECRET`, `MCP_AUTH_TOKEN` are random.
 - [ ] Supabase DB password not reused elsewhere.

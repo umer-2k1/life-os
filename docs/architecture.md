@@ -243,7 +243,7 @@ The model used to invent scores (“matches recent average 73” for a greeting)
 - Login compares in constant time, then issues a **HS256 JWT** (30 days) in an `httpOnly`, `SameSite=Lax` cookie. `Secure` is set only when `APP_URL` is HTTPS.
 - `src/proxy.ts` (Next 16's renamed middleware) gates every app page and user API route; machine routes (`cron`, `telegram`, `mcp`) have their own secrets.
 - Rate limit: 8 attempts / 10 minutes per IP, in-memory.
-- First run seeds PIN `252525`; change it in Settings → Security.
+- First launch asks you to create a 6-digit PIN. There is no default or reset link.
 
 ---
 
