@@ -43,7 +43,7 @@ Set your 6-digit PIN on first launch. There is no default.
 | AI | Groq → OpenRouter free models → optional Grok/DeepSeek, with offline heuristic fallback |
 | Voice → text | Groq Whisper |
 | Daily check-in | Channel-agnostic — Telegram, MCP, or Web; first answer closes it everywhere |
-| Scheduler | GitHub Actions hourly → `/api/cron/check-ins` |
+| Scheduler | Supabase `pg_cron` 3×/day → `/api/cron/check-ins` |
 | Email reports | Resend + PDF |
 | MCP | Remote Streamable HTTP at `/api/mcp` (29 tools) |
 | Hosting | Vercel + custom domain |

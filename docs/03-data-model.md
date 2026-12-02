@@ -122,7 +122,7 @@ Postgres (Supabase). Single user, but `user_id` kept for scoping + future. Money
 | keys | jsonb (encrypted) | per-provider API keys |
 
 ### `notification_prefs`
-| user_id | uuid | · | daily_ask_time | time | · | reask_gap_hours | int (default 6) | · | quiet_start/quiet_end | time | · | channels | jsonb (telegram/web/email) |
+| user_id | uuid | · | daily_ask_time | time | · | reask_gap_hours | int (default 8) | · | quiet_start/quiet_end | time | · | channels | jsonb (telegram/web/email) |
 
 ### `telegram_links`
 | user_id | uuid | · | chat_id | text | · | linked_at | timestamptz |

@@ -6,7 +6,7 @@ export class NotificationPrefs {
   @Column("uuid") user_id!: string;
   /** "HH:MM" in the owner's timezone. */
   @Column({ type: "varchar", default: "00:00" }) daily_ask_time!: string;
-  @Column({ type: "int", default: 6 }) reask_gap_hours!: number;
+  @Column({ type: "int", default: 8 }) reask_gap_hours!: number;
   @Column({ type: "varchar", default: "00:00" }) quiet_start!: string;
   @Column({ type: "varchar", default: "06:00" }) quiet_end!: string;
   @Column({ type: "simple-json" })

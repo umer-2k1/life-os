@@ -46,7 +46,7 @@ export async function ensureBootstrap(): Promise<void> {
       prefsRepo.create({
         user_id: ownerId,
         daily_ask_time: "00:00",
-        reask_gap_hours: 6,
+        reask_gap_hours: 8,
         quiet_start: "00:00",
         quiet_end: "06:00",
         channels: { telegram: true, web: true, email: false },

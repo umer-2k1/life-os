@@ -52,7 +52,7 @@ TIMEZONE=                     # e.g. Asia/Karachi
 ```
 
 ## GitHub Actions cron (concept)
-`.github/workflows/check-ins.yml` — runs hourly, curls `POST $APP_URL/api/cron/check-ins` with `CRON_SHARED_SECRET`. The route decides who's due (daily ask / 6h re-ask) and sends Telegram messages.
+`.github/workflows/check-ins.yml` — runs 3×/day, curls `POST $APP_URL/api/cron/check-ins` with `CRON_SHARED_SECRET`. The route decides who's due (daily ask / 8h re-ask) and sends Telegram messages.
 `.github/workflows/reports.yml` — Mondays + 1st of month → `/api/cron/reports`.
 
 ## Local dev (future)

@@ -12,7 +12,7 @@ features progressively.
 | `GROQ_API_KEY` | ⭐ recommended | Fallback AI + **voice → text** |
 | `TELEGRAM_BOT_TOKEN` | for the daily bot | Auto daily ask, voice notes |
 | `TELEGRAM_WEBHOOK_SECRET` | with Telegram | Webhook verification |
-| `CRON_SHARED_SECRET` | with Telegram | Hourly re-ask cron |
+| `CRON_SHARED_SECRET` | with Telegram | 3×/day re-ask cron |
 | `SUPABASE_*` | optional | Image uploads (else paste URLs) |
 | `RESEND_API_KEY` + `REPORT_FROM_EMAIL` | optional | Emailed reports |
 | `MCP_AUTH_TOKEN` | optional | Drive it from Claude / MCP clients |

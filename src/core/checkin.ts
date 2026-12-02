@@ -56,7 +56,7 @@ export type CronResult = {
 };
 
 /**
- * Hourly: daily ask at the configured time, then re-ask every N hours until any
+ * Scheduled: daily ask at the configured time, then re-ask every N hours until any
  * channel answers. First answer closes it everywhere.
  */
 export async function runCheckinCron(): Promise<CronResult> {

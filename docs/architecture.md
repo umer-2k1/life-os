@@ -38,8 +38,8 @@ The rule: **business logic lives once in `core/`**. The website, bot, MCP server
 | Images | Cloudinary | uploads + transforms, no server disk |
 | Reports | `pdf-lib` + Resend | PDF generated on demand, emailed |
 | Bot | Telegram Bot API (direct HTTP) | no framework overhead, easy webhook |
-| Scheduler | Supabase `pg_cron` + `pg_net` hourly | reliable sub-daily trigger without extra accounts |
-| Backup scheduler | GitHub Actions hourly | best-effort fallback |
+| Scheduler | Supabase `pg_cron` + `pg_net`, 3×/day | reliable trigger without extra accounts |
+| Backup scheduler | GitHub Actions 3×/day | best-effort fallback |
 | MCP | `@modelcontextprotocol/sdk`, Streamable HTTP | drive the system from Claude/any MCP client |
 | Hosting | Vercel + custom domain | free, Git-connected |
 
@@ -61,7 +61,7 @@ src/
 │  │  ├─ auth/login          # PIN → session cookie
 │  │  ├─ dreams, activities, scores, savings, reports
 │  │  ├─ checkin, logs, profile, settings
-│  │  ├─ cron/check-ins      # hourly ask / re-ask
+│  │  ├─ cron/check-ins      # 3×/day ask / re-ask
 │  │  ├─ cron/reports        # weekly / monthly
 │  │  ├─ telegram            # webhook
 │  │  ├─ telegram/setup      # register webhook + status
@@ -310,8 +310,8 @@ Keys entered in Settings are **encrypted at rest** (AES-256-GCM, key derived fro
 
 | Job | Trigger | Endpoint |
 |---|---|---|
-| Daily ask + re-ask | **Supabase `pg_cron` hourly** (primary) | `/api/cron/check-ins` |
-| Backup trigger | GitHub Actions hourly (best effort) | `/api/cron/check-ins` |
+| Daily ask + re-ask | **Supabase `pg_cron`, 00:00 / 08:00 / 16:00 PKT** (primary) | `/api/cron/check-ins` |
+| Backup trigger | GitHub Actions, same three times (best effort) | `/api/cron/check-ins` |
 | Reports | Mon 07:00, 1st 07:30 | `/api/cron/reports` |
 
 Both require `x-cron-secret`. The route decides if anything is actually due.

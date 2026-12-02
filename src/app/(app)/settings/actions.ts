@@ -96,7 +96,7 @@ export async function updateNotificationsAction(
   try {
     await updateNotificationPrefs({
       daily_ask_time: String(formData.get("daily_ask_time") ?? "00:00"),
-      reask_gap_hours: Number(formData.get("reask_gap_hours") ?? 6),
+      reask_gap_hours: Number(formData.get("reask_gap_hours") ?? 8),
       quiet_start: String(formData.get("quiet_start") ?? "00:00"),
       quiet_end: String(formData.get("quiet_end") ?? "06:00"),
       channels,

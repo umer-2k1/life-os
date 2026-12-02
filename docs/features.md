@@ -129,9 +129,9 @@ First answer on any channel sets `answered=true` and stops all re-asks until the
   `"Report for Wednesday, November 25 — what did you do that day toward the money / the dreams? Voice or text."`
 - Replies are logged to that date (Telegram, API, MCP `answer_checkin`).
 - Asked at `daily_ask_time` (default 00:00 local).
-- Re-ask every `reask_gap_hours` (default 6).
+- Re-ask every `reask_gap_hours` (default 8).
 - Quiet hours suppress re-asks only, not the first ask.
-- Hourly GitHub Actions cron evaluates whether anything is due.
+- Supabase `pg_cron` evaluates at 00:00, 08:00 and 16:00 PKT (max 3 asks/day); GitHub is a backup.
 
 ### Voice
 - Telegram voice → `getFile` → Groq `whisper-large-v3`.

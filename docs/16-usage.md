@@ -6,7 +6,7 @@
 2. You send **one voice note** (or text), in one message or several. The bot collects them and scores once — say **done** to score immediately, or it scores after 15s of silence.
 3. The AI splits it into activities, marks each 🟢 / 🟡 / 🔴, prices waste in **days added**, and gives a score.
 4. You get a ≤5-bullet recap + one **Next** action.
-5. If you ignore it, it re-asks every 6 hours until you answer on **any** channel.
+5. If you ignore it, it re-asks up to two more times that day (08:00 and 16:00 PKT) until you answer on **any** channel.
 
 ## Where to answer
 

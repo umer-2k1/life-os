@@ -57,7 +57,7 @@ Conventions: JSON in/out; dates ISO `YYYY-MM-DD`; money as integer minor units +
 - `GET/PUT /api/settings/notifications` → ask time, re-ask gap, quiet hours, channels.
 
 ## Machine endpoints (shared secret / signed)
-- `POST /api/cron/check-ins` (hourly, GH Actions) — header `x-cron-secret`. Evaluates who's due → sends Telegram ask/re-ask per the state machine in `04`.
+- `POST /api/cron/check-ins` (3×/day) — header `x-cron-secret`. Evaluates who's due → sends Telegram ask/re-ask per the state machine in `04`.
 - `POST /api/cron/reports` (Mon + 1st) — generates + emails weekly/monthly.
 - `POST /api/telegram` — Telegram webhook (verify `TELEGRAM_WEBHOOK_SECRET`). Handles text + voice (download → Whisper → `core.logDay`). `/start` links chat_id.
 - `ALL  /api/mcp` — remote MCP server endpoint (bearer `MCP_AUTH_TOKEN`). Tools in `05`.

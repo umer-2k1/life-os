@@ -51,7 +51,7 @@ Shown on open:
 Full detail in [`04-ai-accountability-engine.md`](04-ai-accountability-engine.md). Summary:
 - Bot DMs me daily (Telegram), **voice note or text**.
 - Asks for my daily update; **follow-up questions** when unclear.
-- **Re-ask logic**: first ping 12:00 AM; no reply → re-ask every ~6h (next at 6:00 AM). Once I answer, it stops until next day 12:00 AM.
+- **Re-ask logic**: first ping 12:00 AM; no reply → re-ask every ~8h (next at 8:00 AM). Once I answer, it stops until next day 12:00 AM.
 - AI **scores each activity** for relevance to my goals → green (on-track) / amber / **red (waste)**.
 - Prices waste in **days added to my timeline**.
 - Produces the daily 0–100 score.

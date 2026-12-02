@@ -26,7 +26,7 @@
 - **Voice:** Groq Whisper (`whisper-large-v3`).
 - **Images:** Cloudinary (Supabase Storage fallback).
 - **Email:** Resend.
-- **Scheduler:** GitHub Actions hourly → `/api/cron/check-ins`.
+- **Scheduler:** Supabase `pg_cron` 3×/day (00:00, 08:00, 16:00 PKT) → `/api/cron/check-ins`.
 - **MCP:** Streamable HTTP at `/api/mcp`.
 
 ## Run it

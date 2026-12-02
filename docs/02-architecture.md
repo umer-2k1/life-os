@@ -81,9 +81,9 @@ life-os/
 - **Solution (free): GitHub Actions scheduled workflow** pings a secured API route (e.g. `/api/cron/check-ins`) every hour. The route decides per-user whether a ping/re-ask is due based on stored state (last asked, last answered, today's window).
 - Alternatives if ever needed: cron-job.org (free), Upstash QStash (free tier). All hit the same endpoint.
 
-### Re-ask state machine (lives in DB, evaluated by the hourly cron)
+### Re-ask state machine (lives in DB, evaluated 3×/day)
 - `12:00 AM` → send daily ask → set `asked_at`, `answered=false`.
-- Hourly cron: if `answered=false` AND `now - last_ping >= 6h` AND within allowed window → re-ask.
+- Cron (00:00 / 08:00 / 16:00 PKT): if `answered=false` AND `now - last_ping >= 8h` AND within allowed window → re-ask.
 - On any reply → `answered=true`, stop until next `12:00 AM`.
 - Quiet hours respected (don't spam overnight beyond the defined windows).
 

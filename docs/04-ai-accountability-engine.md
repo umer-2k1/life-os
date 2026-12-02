@@ -32,11 +32,11 @@ The heart of behavior change. The bot that comes to me.
 
 ## Re-ask logic (the nagging)
 - Ping at 12:00 AM. If no answer:
-  - re-ask every **~6h** (next ~6:00 AM), within allowed windows.
+  - re-ask every **8h** (next ~8:00 AM and ~4:00 PM), within allowed windows.
 - Once I answer **on any channel** (Telegram / MCP / web) → **stop** until next day 12:00 AM.
 - Example: asked 12 AM, I ignore → asked again 6 AM → I answer → silent until next 12 AM.
-- Hourly **GitHub Actions cron** evaluates who's due (state in `daily_logs`). Respects `quiet_hours` and `reask_gap_hours`.
-- Don't overload the server — hourly check, 6h gap, one user.
+- A **3×/day cron** (00:00, 08:00, 16:00 PKT, via Supabase `pg_cron`) evaluates who's due (state in `daily_logs`). Respects `quiet_hours` and `reask_gap_hours`.
+- Don't overload the server — three checks a day, 8h gap, one user.
 
 ## Scoring model
 
