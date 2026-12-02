@@ -31,7 +31,18 @@ pnpm db:seed
 If registration fails, check `TELEGRAM_WEBHOOK_SECRET` matches the webhook call and
 `APP_URL` is public HTTPS.
 
-## 4. Cron (GitHub Actions)
+## 4. Cron
+
+**Primary:** Supabase `pg_cron` + `pg_net` runs every hour and calls
+`/api/cron/check-ins` directly. No external account. If the job is missing:
+
+```sql
+CREATE EXTENSION IF NOT EXISTS pg_cron;
+CREATE EXTENSION IF NOT EXISTS pg_net;
+-- see docs/architecture.md §12 for the full schedule statement
+```
+
+**Backup:** GitHub Actions (best effort — GitHub often delays scheduled runs).
 
 Repo → **Settings → Secrets and variables → Actions**:
 
@@ -40,7 +51,8 @@ Repo → **Settings → Secrets and variables → Actions**:
 | `APP_URL` | `https://your-domain` |
 | `CRON_SHARED_SECRET` | same value as the env var |
 
-Workflows: `.github/workflows/check-ins.yml` (hourly) and `reports.yml` (Mon + 1st).
+Workflows: `.github/workflows/check-ins.yml` and `reports.yml`.
+The Supabase cron is the reliable trigger; GitHub is a fallback.
 
 ## 5. MCP client
 

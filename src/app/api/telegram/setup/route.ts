@@ -1,16 +1,25 @@
 import { NextResponse } from "next/server";
-import { getMe, getWebhookInfo, setWebhook } from "@/core/telegram/api";
+import { getChat, getMe, getWebhookInfo, setWebhook } from "@/core/telegram/api";
+import { getDataSource } from "@/db/data-source";
+import { TelegramLink } from "@/db/entities";
 import { errorBody } from "@/core/errors";
 import { env } from "@/lib/env";
 
 /** Authenticated read-only status: what Telegram thinks the webhook is. */
 export async function GET() {
   try {
-    const [bot, webhook] = await Promise.all([getMe(), getWebhookInfo()]);
+    const ds = await getDataSource();
+    const link = await ds.getRepository(TelegramLink).findOne({ where: {} });
+    const [bot, webhook, chat] = await Promise.all([
+      getMe(),
+      getWebhookInfo(),
+      link ? getChat(link.chat_id) : Promise.resolve(null),
+    ]);
     return NextResponse.json({
       ok: webhook.url.endsWith("/api/telegram") && !webhook.last_error_message,
       bot,
       webhook,
+      chat,
     });
   } catch (err) {
     const { status, body } = errorBody(err);

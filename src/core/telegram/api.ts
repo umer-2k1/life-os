@@ -65,6 +65,12 @@ export async function getMe(): Promise<{ id: number; username?: string }> {
   return call("getMe");
 }
 
+export async function getChat(
+  chatId: string | number,
+): Promise<{ id: number; first_name?: string; username?: string; type: string }> {
+  return call("getChat", { chat_id: chatId });
+}
+
 export type WebhookInfo = {
   url: string;
   has_custom_certificate: boolean;

@@ -38,7 +38,8 @@ The rule: **business logic lives once in `core/`**. The website, bot, MCP server
 | Images | Cloudinary | uploads + transforms, no server disk |
 | Reports | `pdf-lib` + Resend | PDF generated on demand, emailed |
 | Bot | Telegram Bot API (direct HTTP) | no framework overhead, easy webhook |
-| Scheduler | GitHub Actions hourly → API route | Vercel Hobby can't do reliable sub-daily cron |
+| Scheduler | Supabase `pg_cron` + `pg_net` hourly | reliable sub-daily trigger without extra accounts |
+| Backup scheduler | GitHub Actions hourly | best-effort fallback |
 | MCP | `@modelcontextprotocol/sdk`, Streamable HTTP | drive the system from Claude/any MCP client |
 | Hosting | Vercel + custom domain | free, Git-connected |
 
@@ -309,7 +310,8 @@ Keys entered in Settings are **encrypted at rest** (AES-256-GCM, key derived fro
 
 | Job | Trigger | Endpoint |
 |---|---|---|
-| Daily ask + re-ask | hourly (GitHub Actions) | `/api/cron/check-ins` |
+| Daily ask + re-ask | **Supabase `pg_cron` hourly** (primary) | `/api/cron/check-ins` |
+| Backup trigger | GitHub Actions hourly (best effort) | `/api/cron/check-ins` |
 | Reports | Mon 07:00, 1st 07:30 | `/api/cron/reports` |
 
 Both require `x-cron-secret`. The route decides if anything is actually due.

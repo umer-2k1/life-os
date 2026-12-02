@@ -4,7 +4,7 @@ import { TelegramLink, type DailyLog } from "@/db/entities";
 import { env } from "@/lib/env";
 import { formatLongDate, todayISO } from "@/lib/dates";
 import { getStreak } from "../scores";
-import { appendDraft, finalizeDraft, getDay, isNonUpdate, pendingCheckin } from "../logs";
+import { appendDraft, finalizeDraft, getDay, isNonUpdate, markAsked, pendingCheckin } from "../logs";
 import { currentCheckinDate } from "../checkin";
 import { listDreams } from "../dreams";
 import { downloadFile, sendMessage, sendTyping, transcribeAudio } from "./api";
@@ -27,6 +27,7 @@ Ask anything: "what was my Saturday?" · "score?" · "dreams" · "savings"
 
 Commands
 /today · open check-in
+/ask · send the reminder now
 /score · latest score
 /dreams · list dreams
 /help · this list`;
@@ -212,6 +213,17 @@ async function handleCommand(chatId: string, text: string): Promise<void> {
         ? `${pending.question}\n\nStreak: ${pending.streak} days.`
         : `Already logged for ${formatLongDate(pending.date)}. Score ${pending.score ?? "—"}.`,
     );
+    return;
+  }
+  if (command === "/ask") {
+    const date = await currentCheckinDate();
+    const pending = await pendingCheckin(date);
+    if (!pending.open) {
+      await sendMessage(chatId, `Already logged for ${formatLongDate(date)}.`);
+    } else {
+      await sendMessage(chatId, `${pending.question}\n\nStreak: ${pending.streak} days.`);
+      await markAsked(date);
+    }
     return;
   }
   if (command === "/score") {
